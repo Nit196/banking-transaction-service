@@ -11,6 +11,10 @@ pipeline {
         IMAGE_REPO = 'nitinverma7084274755/banking-payment-app'
 
     }
+	
+	environment {
+    DOCKER_HOST = 'tcp://host.docker.internal:2375'
+    }
 
     stages {
 
