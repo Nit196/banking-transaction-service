@@ -6,53 +6,222 @@ pipeline {
         maven 'Maven-3'
     }
 
+    environment {
+
+        IMAGE_REPO = 'nitinverma7084274755/banking-payment-app'
+
+    }
+
     stages {
 
-        stage('Checkout') {
+        stage('Checkout Source Code') {
+
             steps {
+
+                echo 'Checking out source code from GitHub'
+
                 checkout scm
+
             }
         }
 
-        stage('Compile') {
-            steps {
-                bat 'mvn clean compile'
-            }
-        }
+        stage('Compile and Unit Testing') {
 
-        stage('Unit Testing') {
             steps {
-                bat 'mvn test'
+
+                echo 'Compiling and executing JUnit tests'
+
+                sh 'mvn -B clean verify'
+
             }
 
             post {
+
                 always {
+
                     junit 'target/surefire-reports/*.xml'
+
                 }
             }
         }
 
-        stage('Package') {
+        stage('Archive JAR Artifact') {
+
             steps {
-                bat 'mvn package -DskipTests'
+
+                archiveArtifacts(
+                    artifacts: 'target/*.jar',
+                    fingerprint: true
+                )
+
             }
         }
 
-        stage('Archive Artifact') {
+        stage('Build Docker Image') {
+
             steps {
-                archiveArtifacts artifacts: 'target/*.jar',
-                                 fingerprint: true
+
+                script {
+
+                    env.IMAGE =
+                        "${env.IMAGE_REPO}:${env.BUILD_NUMBER}"
+
+                }
+
+                sh '''
+                    docker build --pull -t "$IMAGE" .
+                '''
+
             }
         }
+
+        stage('Push Docker Image') {
+
+            steps {
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+
+                    sh '''
+                        set +x
+
+                        printf '%s' "$DOCKER_TOKEN" |
+                            docker login \
+                            --username "$DOCKER_USER" \
+                            --password-stdin
+
+                        docker push "$IMAGE"
+
+                        docker logout
+                    '''
+
+                }
+            }
+        }
+
+        stage('Production Approval') {
+
+            steps {
+
+                input message:
+                    "Approve deployment of ${env.IMAGE}?",
+                    ok: 'Approve Deployment'
+
+            }
+        }
+
+        stage('Deploy to Production-like Environment') {
+
+            steps {
+
+                sh '''
+                    set -eu
+
+                    echo "Starting deployment"
+
+                    PREVIOUS_IMAGE=$(
+                        docker inspect \
+                        --format='{{.Config.Image}}' \
+                        banking-payment-prod 2>/dev/null || true
+                    )
+
+                    echo "Previous image: ${PREVIOUS_IMAGE:-None}"
+
+                    docker pull "$IMAGE"
+
+                    docker rm -f banking-payment-prod \
+                        >/dev/null 2>&1 || true
+
+                    if ! docker run -d \
+                        --name banking-payment-prod \
+                        --restart unless-stopped \
+                        -p 8081:8080 \
+                        "$IMAGE"; then
+
+                        echo "New container failed to start"
+
+                        if [ -n "$PREVIOUS_IMAGE" ]; then
+                            docker run -d \
+                                --name banking-payment-prod \
+                                --restart unless-stopped \
+                                -p 8081:8080 \
+                                "$PREVIOUS_IMAGE"
+                        fi
+
+                        exit 1
+                    fi
+
+                    echo "Checking application health"
+
+                    HEALTHY=false
+
+                    for i in $(seq 1 30); do
+
+                        if curl -fsS \
+                          http://host.docker.internal:8081/actuator/health \
+                          >/dev/null; then
+
+                            HEALTHY=true
+                            break
+
+                        fi
+
+                        sleep 2
+
+                    done
+
+                    if [ "$HEALTHY" = false ]; then
+
+                        echo "Health check failed"
+
+                        docker logs banking-payment-prod || true
+
+                        docker rm -f banking-payment-prod || true
+
+                        if [ -n "$PREVIOUS_IMAGE" ]; then
+
+                            echo "Rolling back to previous image"
+
+                            docker run -d \
+                                --name banking-payment-prod \
+                                --restart unless-stopped \
+                                -p 8081:8080 \
+                                "$PREVIOUS_IMAGE"
+
+                        fi
+
+                        exit 1
+
+                    fi
+
+                    echo "Deployment successful"
+
+                '''
+
+            }
+        }
+
     }
 
     post {
+
         success {
-            echo 'Banking application build completed successfully.'
+
+            echo 'CI/CD pipeline completed successfully'
+
         }
 
         failure {
-            echo 'Banking application build failed. Check the console logs.'
+
+            echo 'CI/CD pipeline failed. Check the stage logs.'
+
         }
+
     }
+
 }
