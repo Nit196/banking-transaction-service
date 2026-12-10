@@ -6,15 +6,10 @@ pipeline {
         maven 'Maven-3'
     }
 
-    environment {
-
-        IMAGE_REPO = 'nitinverma7084274755/banking-payment-app'
-
-    }
-	
-	environment {
+ environment {
+    IMAGE_REPO = 'nitinverma7084274755/banking-payment-app'
     DOCKER_HOST = 'tcp://host.docker.internal:2375'
-    }
+}
 
     stages {
 
