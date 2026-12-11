@@ -169,7 +169,7 @@ stage('Deploy to Production-like Environment') {
                         docker run -d \
                             --name banking-payment-prod \
                             --restart unless-stopped \
-                            -p 8081:8080 \
+                            -p 8082:7777 \
                             "$PREVIOUS_IMAGE"
                     fi
 
