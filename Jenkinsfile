@@ -114,96 +114,117 @@ pipeline {
             }
         }
 
-        stage('Deploy to Production-like Environment') {
+       
+		
+		
+		
+stage('Deploy to Production-like Environment') {
 
-            steps {
+    steps {
 
-                sh '''
-                    set -eu
+        withCredentials([
+            usernamePassword(
+                credentialsId: 'dockerhub-creds',
+                usernameVariable: 'DOCKER_USER',
+                passwordVariable: 'DOCKER_TOKEN'
+            )
+        ]) {
 
-                    echo "Starting deployment"
+            sh '''
+                set -eu
 
-                    PREVIOUS_IMAGE=$(
-                        docker inspect \
-                        --format='{{.Config.Image}}' \
-                        banking-payment-prod 2>/dev/null || true
-                    )
+                echo "Starting deployment"
 
-                    echo "Previous image: ${PREVIOUS_IMAGE:-None}"
+                PREVIOUS_IMAGE=$(
+                    docker inspect \
+                    --format='{{.Config.Image}}' \
+                    banking-payment-prod 2>/dev/null || true
+                )
 
-                    docker pull "$IMAGE"
+                echo "Previous image: ${PREVIOUS_IMAGE:-None}"
 
-                    docker rm -f banking-payment-prod \
-                        >/dev/null 2>&1 || true
+                set +x
 
-                    if ! docker run -d \
-                        --name banking-payment-prod \
-                        --restart unless-stopped \
-                        -p 8081:8080 \
-                        "$IMAGE"; then
+                printf '%s' "$DOCKER_TOKEN" |
+                    docker login \
+                    --username "$DOCKER_USER" \
+                    --password-stdin
 
-                        echo "New container failed to start"
+                docker pull "$IMAGE"
 
-                        if [ -n "$PREVIOUS_IMAGE" ]; then
-                            docker run -d \
-                                --name banking-payment-prod \
-                                --restart unless-stopped \
-                                -p 8081:8080 \
-                                "$PREVIOUS_IMAGE"
-                        fi
+                docker logout
 
-                        exit 1
+                docker rm -f banking-payment-prod \
+                    >/dev/null 2>&1 || true
+
+                if ! docker run -d \
+                    --name banking-payment-prod \
+                    --restart unless-stopped \
+                    -p 8081:8080 \
+                    "$IMAGE"; then
+
+                    echo "New container failed to start"
+
+                    if [ -n "$PREVIOUS_IMAGE" ]; then
+                        docker run -d \
+                            --name banking-payment-prod \
+                            --restart unless-stopped \
+                            -p 8081:8080 \
+                            "$PREVIOUS_IMAGE"
                     fi
 
-                    echo "Checking application health"
+                    exit 1
+                fi
 
-                    HEALTHY=false
+                echo "Checking application health"
 
-                    for i in $(seq 1 30); do
+                HEALTHY=false
 
-                        if curl -fsS \
-                          http://host.docker.internal:8081/actuator/health \
-                          >/dev/null; then
+                for i in $(seq 1 30); do
 
-                            HEALTHY=true
-                            break
+                    if curl -fsS \
+                      http://host.docker.internal:8081/actuator/health \
+                      >/dev/null; then
 
-                        fi
-
-                        sleep 2
-
-                    done
-
-                    if [ "$HEALTHY" = false ]; then
-
-                        echo "Health check failed"
-
-                        docker logs banking-payment-prod || true
-
-                        docker rm -f banking-payment-prod || true
-
-                        if [ -n "$PREVIOUS_IMAGE" ]; then
-
-                            echo "Rolling back to previous image"
-
-                            docker run -d \
-                                --name banking-payment-prod \
-                                --restart unless-stopped \
-                                -p 8081:8080 \
-                                "$PREVIOUS_IMAGE"
-
-                        fi
-
-                        exit 1
+                        HEALTHY=true
+                        break
 
                     fi
 
-                    echo "Deployment successful"
+                    sleep 2
 
-                '''
+                done
 
-            }
+                if [ "$HEALTHY" = false ]; then
+
+                    echo "Health check failed"
+
+                    docker logs banking-payment-prod || true
+
+                    docker rm -f banking-payment-prod || true
+
+                    if [ -n "$PREVIOUS_IMAGE" ]; then
+
+                        echo "Rolling back to previous image"
+
+                        docker run -d \
+                            --name banking-payment-prod \
+                            --restart unless-stopped \
+                            -p 8081:8080 \
+                            "$PREVIOUS_IMAGE"
+
+                    fi
+
+                    exit 1
+
+                fi
+
+                echo "Deployment successful"
+            '''
         }
+    }
+}
+
 
     }
 
