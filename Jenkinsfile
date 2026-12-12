@@ -180,7 +180,7 @@ stage('Deploy to Production-like Environment') {
 
                 HEALTHY=false
 
-                for i in $(seq 1 30); do
+                for i in $(seq 1 60); do
 
                     if curl -fsS \
                       http://localhost:8082/actuator/health \
@@ -210,7 +210,7 @@ stage('Deploy to Production-like Environment') {
                         docker run -d \
                             --name banking-payment-prod \
                             --restart unless-stopped \
-                            -p 8081:8080 \
+                            -p 8082:7777 \
                             "$PREVIOUS_IMAGE"
 
                     fi
