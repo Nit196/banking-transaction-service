@@ -183,7 +183,7 @@ stage('Deploy to Production-like Environment') {
                 for i in $(seq 1 60); do
 
                     if curl -fsS \
-                      http://localhost:8082/actuator/health \
+                      http://host.docker.internal:8082/actuator/health\
                       >/dev/null; then
 
                         HEALTHY=true
