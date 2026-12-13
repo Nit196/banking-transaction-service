@@ -161,7 +161,7 @@ stage('Deploy to Production-like Environment') {
                     --name banking-payment-prod \
                     --restart unless-stopped \
                     -p 8082:7777 \
-                    "$invalid-banking-IMAGE:999"; then
+                    "invalid-banking-IMAGE:999"; then
 
                     echo "New container failed to start"
 
