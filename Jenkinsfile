@@ -164,13 +164,16 @@ stage('Deploy to Production-like Environment') {
                     "invalid-banking-IMAGE:999"; then
 
                     echo "New container failed to start"
+					echo "PREVIOUS_IMAGE = $PREVIOUS_IMAGE"
 
                     if [ -n "$PREVIOUS_IMAGE" ]; then
+					    echo "Rolling back to =======: $PREVIOUS_IMAGE"
                         docker run -d \
                             --name banking-payment-prod \
                             --restart unless-stopped \
                             -p 8082:7777 \
                             "$PREVIOUS_IMAGE"
+						echo " ======== Rollback container started========="	
                     fi
 
                     exit 1
