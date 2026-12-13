@@ -134,13 +134,24 @@ stage('Deploy to Production-like Environment') {
                 set -eu
 
                 echo "Starting deployment"
+				
+				echo "===== Existing Docker containers ====="
+				docker ps -a
+
+				echo "===== Checking previous deployment ====="
+
+				if docker container inspect banking-payment-prod >/dev/null 2>&1; then
+					echo "Container exists"
+				else
+					echo "Container does not exist"
+				fi
 
                 PREVIOUS_IMAGE=$(
                     docker inspect \
                     --format='{{.Config.Image}}' \
                     banking-payment-prod 2>/dev/null || true
                 )
-
+                echo "Captured previous image: ${PREVIOUS_IMAGE:-EMPTY}"
                 echo "Previous image: ${PREVIOUS_IMAGE:-None}"
 
                 set +x
