@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class BankingTransactionServiceApplication {
 
     public static void main(String[] args) {
+        // Added a comment to the main function 
         SpringApplication.run(BankingTransactionServiceApplication.class, args);
     }
 
