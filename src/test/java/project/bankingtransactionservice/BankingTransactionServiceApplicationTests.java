@@ -15,4 +15,10 @@ class BankingTransactionServiceApplicationTests {
         assertEquals("FAILED", result);
     }
 
+
+    @Test
+    void contextLoads1() {
+        String result = "SUCCESS";
+        assertEquals("SUCCESS", result);
+    }
 }
