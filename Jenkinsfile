@@ -23,6 +23,22 @@ pipeline {
 
             }
         }
+		
+		
+		stage('Validate Git Tag') {
+            steps {
+                script {
+                    if (!env.TAG_NAME) {
+                        error 'Build must be triggered using a Git tag'
+                    }
+
+                    env.GIT_TAG = env.TAG_NAME
+
+                    echo "Building Git Tag: ${env.GIT_TAG}"
+                }
+            }
+        }
+		
 
         stage('Compile and Unit Testing') {
 
@@ -62,8 +78,7 @@ pipeline {
 
                 script {
 
-                    env.IMAGE =
-                        "${env.IMAGE_REPO}:${env.BUILD_NUMBER}"
+                    env.IMAGE = "${env.IMAGE_REPO}:${env.GIT_TAG}"
 
                 }
 

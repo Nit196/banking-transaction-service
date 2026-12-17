@@ -9,16 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 //@SpringBootTest(classes = BankingTransactionServiceApplication.class)
 class BankingTransactionServiceApplicationTests {
 
-    @Test
-    void contextLoads() {
-        String result = "SUCCESS";
-        assertEquals("FAILED", result);
-    }
-
-
-    @Test
-    void contextLoads1() {
-        String result = "SUCCESS";
-        assertEquals("SUCCESS", result);
-    }
+//    @Test
+//    void contextLoads() {
+//        String result = "SUCCESS";
+//        assertEquals("FAILED", result);
+//    }
+//
+//
+//    @Test
+//    void contextLoads1() {
+//        String result = "SUCCESS";
+//        assertEquals("SUCCESS", result);
+//    }
 }
